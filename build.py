@@ -25,8 +25,9 @@ out = """<!doctype html><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Shelf of years</title>
 <style>body{font:14px system-ui,sans-serif;margin:16px}
-.shelf{display:flex;align-items:flex-end;gap:2px;overflow-x:auto;border-bottom:8px solid #c9b79c}
-.s{flex:none;border:0;padding:6px 0;writing-mode:vertical-rl;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px;color:#222}
+.shelf{display:flex;align-items:flex-end;gap:2px;overflow-x:auto;padding-top:16px;border-bottom:8px solid #c9b79c}
+.s{flex:none;border:0;padding:6px 0;writing-mode:vertical-rl;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px;color:#222;cursor:pointer;transition:transform .2s ease}
+.s:hover,.s:focus-visible{transform:translateY(-14px)}
 #info{position:sticky;top:0;background:#fff;min-height:20px}</style>
 <p id="info">Tap a book for details.</p>"""
 
