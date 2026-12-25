@@ -45,3 +45,73 @@ for year in sorted(years, reverse=True):
 
 os.makedirs("site", exist_ok=True)
 open("site/index.html", "w", encoding="utf-8").write(out)
+
+# ---- reading calendar (site/calendar.html) ----
+books, body = [], {"filter": {"property": "Status", "status": {"does_not_equal": "Want to read"}}}
+while True:
+    data = json.load(urllib.request.urlopen(urllib.request.Request(URL, json.dumps(body).encode(), HEAD)))
+    for row in data["results"]:
+        p = row["properties"]
+        d = p["Read dates"]["date"]
+        if not d:
+            continue
+        cover, files = "", p["Cover"]["files"]
+        if files and files[0]["type"] == "external":
+            cover = files[0]["external"]["url"]
+        elif files:  # Notion's upload links expire, so keep a copy
+            cover = "cover-" + row["id"] + ".img"
+            urllib.request.urlretrieve(files[0]["file"]["url"], "site/" + cover)
+        reading = (p["Status"]["status"] or {}).get("name") == "Reading"
+        books.append({"t": text(p["Title"]), "a": text(p["Author"]), "c": cover, "r": reading,
+                      "s": d["start"][:10], "e": (d.get("end") or d["start"])[:10]})
+    if not data["has_more"]:
+        break
+    body["start_cursor"] = data["next_cursor"]
+
+CAL = """<!doctype html><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Reading calendar</title>
+<style>body{font:13px system-ui,sans-serif;margin:12px;color:#222;background:#fff}
+header{display:flex;align-items:center;gap:8px}h2{flex:1}
+button{border:0;background:none;font-size:20px;cursor:pointer}
+#g{display:grid;grid-template-columns:repeat(7,1fr)}
+.d{position:relative;min-height:84px;border-top:1px solid #eee}
+.w{color:#999;font-size:11px}.o{color:#ccc}
+.bar{position:absolute;left:0;right:0;height:3px}
+.books{position:absolute;left:0;right:0;top:20px;display:flex;justify-content:center;gap:2px}
+.b{position:relative;width:40px;min-width:0;height:58px;border-radius:2px;overflow:hidden;font-size:8px;box-shadow:0 1px 4px #0003;transition:transform .2s}
+.b:hover{transform:translateY(-6px)}.b img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}</style>
+<header><h2 id="m"></h2><button id="prev">‹</button><button id="next">›</button></header><div id="g"></div>
+<script>
+const books=__DATA__,colors=['#f4a6a6','#f7d674','#9ed9c3','#9cc4f0','#c9b1ee','#f5b67a'];
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=iso(new Date());let view=new Date();view.setDate(1);
+function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e}
+async function findCover(b){
+ const key='cover:'+b.t;try{const c=localStorage.getItem(key);if(c)return c}catch(e){}
+ const q=new URLSearchParams({title:b.t.split(' (')[0],author:b.a,limit:1,fields:'cover_i'});
+ const j=await(await fetch('https://openlibrary.org/search.json?'+q)).json();
+ const id=j.docs[0]&&j.docs[0].cover_i;if(!id)return '';
+ const u='https://covers.openlibrary.org/b/id/'+id+'-M.jpg';try{localStorage.setItem(key,u)}catch(e){}return u}
+const found={};
+function draw(){
+ m.textContent=view.toLocaleString('en',{month:'short'})+"’ "+view.getFullYear();
+ g.textContent='';for(const w of ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'])g.append(el('div','w',w));
+ const day=new Date(view);day.setDate(1-(view.getDay()+6)%7);
+ const last=new Date(view.getFullYear(),view.getMonth()+1,0);
+ while(day<=last||day.getDay()!==1){
+  const k=iso(day),cell=el('div','d'+(day.getMonth()===view.getMonth()?'':' o'),String(day.getDate())),list=el('div','books');
+  books.forEach((b,i)=>{
+   const end=b.r&&b.s===b.e?(today>b.s?today:b.s):b.e;
+   if(b.s<end&&k>=b.s&&k<=end){const bar=el('div','bar');bar.style.background=colors[i%6];bar.style.top=(46+(i%4)*5)+'px';cell.append(bar)}
+   if(k===end){const c=el('div','b',b.t);c.title=b.t+' · '+b.a;c.style.background=colors[i%6];list.append(c);
+    (found[i]=found[i]||(b.c?Promise.resolve(b.c):findCover(b))).then(u=>{if(u){const img=el('img');img.src=u;img.alt=b.t;img.onerror=()=>img.remove();c.append(img)}}).catch(()=>{})}
+  });
+  cell.append(list);g.append(cell);day.setDate(day.getDate()+1)}
+}
+prev.onclick=()=>{view.setMonth(view.getMonth()-1);draw()};
+next.onclick=()=>{view.setMonth(view.getMonth()+1);draw()};
+draw();
+</script>"""
+open("site/calendar.html", "w", encoding="utf-8").write(
+    CAL.replace("__DATA__", json.dumps(books).replace("<", "\\u003c")))
