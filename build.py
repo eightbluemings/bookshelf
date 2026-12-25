@@ -56,6 +56,8 @@ while True:
         if not d:
             continue
         cover, files = "", p["Cover"]["files"]
+        if not files and row.get("cover"):  # fall back to the page cover
+            files = [row["cover"]]
         if files and files[0]["type"] == "external":
             cover = files[0]["external"]["url"]
         elif files:  # Notion's upload links expire, so keep a copy
@@ -75,11 +77,11 @@ CAL = """<!doctype html><meta charset="utf-8">
 header{display:flex;align-items:center;gap:8px}h2{flex:1}
 button{border:0;background:none;font-size:20px;cursor:pointer}
 #g{display:grid;grid-template-columns:repeat(7,1fr)}
-.d{position:relative;min-height:84px;border-top:1px solid #eee}
+.d{position:relative;min-height:112px;border-top:1px solid #eee}
 .w{color:#999;font-size:11px}.o{color:#ccc}
-.bar{position:absolute;left:0;right:0;height:3px}
+.bar{position:absolute;left:0;right:0;height:6px}
 .books{position:absolute;left:0;right:0;top:20px;display:flex;justify-content:center;gap:2px}
-.b{position:relative;width:40px;min-width:0;height:58px;border-radius:2px;overflow:hidden;font-size:8px;box-shadow:0 1px 4px #0003;transition:transform .2s}
+.b{position:relative;width:56px;min-width:0;height:82px;border-radius:2px;overflow:hidden;font-size:8px;box-shadow:0 1px 4px #0003;transition:transform .2s}
 .b:hover{transform:translateY(-6px)}.b img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}</style>
 <header><h2 id="m"></h2><button id="prev">‹</button><button id="next">›</button></header><div id="g"></div>
 <script>
@@ -103,7 +105,7 @@ function draw(){
   const k=iso(day),cell=el('div','d'+(day.getMonth()===view.getMonth()?'':' o'),String(day.getDate())),list=el('div','books');
   books.forEach((b,i)=>{
    const end=b.r&&b.s===b.e?(today>b.s?today:b.s):b.e;
-   if(b.s<end&&k>=b.s&&k<=end){const bar=el('div','bar');bar.style.background=colors[i%6];bar.style.top=(46+(i%4)*5)+'px';cell.append(bar)}
+   if(b.s<end&&k>=b.s&&k<=end){const bar=el('div','bar');bar.style.background=colors[i%6];bar.style.top=(58+(i%4)*9)+'px';cell.append(bar)}
    if(k===end){const c=el('div','b',b.t);c.title=b.t+' · '+b.a;c.style.background=colors[i%6];list.append(c);
     (found[i]=found[i]||(b.c?Promise.resolve(b.c):findCover(b))).then(u=>{if(u){const img=el('img');img.src=u;img.alt=b.t;img.onerror=()=>img.remove();c.append(img)}}).catch(()=>{})}
   });
