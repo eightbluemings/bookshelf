@@ -33,7 +33,7 @@ out = """<!doctype html><meta charset="utf-8">
 
 for year in sorted(years, reverse=True):
     out += f'<h3>{year} · {len(years[year])}</h3><div class="shelf">'
-    for p in years[year]:
+    for p in sorted(years[year], key=lambda p: ((p["Read dates"]["date"] or {}).get("end") or (p["Read dates"]["date"] or {}).get("start") or "")[:10]):
         title = text(p["Title"]) or "Untitled"
         h = zlib.crc32(title.encode())
         rating = (p["Rating"]["select"] or {}).get("name", "")
