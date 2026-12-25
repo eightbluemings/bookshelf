@@ -152,3 +152,12 @@ draw();
 </script>"""
 open("site/calendar.html", "w", encoding="utf-8").write(
     CAL.replace("__DATA__", json.dumps(books).replace("<", "\\u003c")))
+
+# ---- both together (site/home.html) ----
+open("site/home.html", "w", encoding="utf-8").write("""<!doctype html><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>My reading log</title>
+<style>body{margin:0;font:14px system-ui,sans-serif;background:#fff}
+iframe{display:block;width:100%;border:0;height:700px}h2{margin:16px}</style>
+<h2>Shelf of years</h2><iframe src="index.html" title="Bookshelf"></iframe>
+<h2>Reading calendar</h2><iframe src="calendar.html" title="Reading calendar"></iframe>""")
