@@ -8,12 +8,45 @@ COLORS = "#f4a6a6 #f7d674 #9ed9c3 #9cc4f0 #c9b1ee #f5b67a #e9e4d8 #b9d98b".split
 def text(p):
     return "".join(t["plain_text"] for t in p.get("title", p.get("rich_text", [])))
 
+import colorsys, io, subprocess, sys
+try:
+    from PIL import Image
+except ImportError:
+    subprocess.run([sys.executable, "-m", "pip", "install", "--user", "--break-system-packages", "pillow==12.0.0"])
+    try:
+        from PIL import Image
+    except ImportError:
+        Image = None
+
+def color(p):
+    """Pastel version of the cover's main color; a title-based color if there is no cover."""
+    title = text(p["Title"]) or "Untitled"
+    files = p["Cover"]["files"] or ([p["_page_cover"]] if p.get("_page_cover") else [])
+    if files and Image:
+        try:
+            url = files[0][files[0]["type"]]["url"]
+            req = urllib.request.Request(url, headers={"User-Agent": "bookshelf"})
+            img = Image.open(io.BytesIO(urllib.request.urlopen(req, timeout=20).read())).convert("RGB")
+            img = img.resize((50, 75)).quantize(6).convert("RGB")
+            def weight(c):  # favour large, colorful areas over white or black
+                h, l, sat = colorsys.rgb_to_hls(*(v / 255 for v in c[1]))
+                return c[0] * (0.1 + sat * (1 - abs(2 * l - 1)))
+            r, g, b = max(img.getcolors(), key=weight)[1]
+            h, l, sat = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+            chroma = max(r, g, b) - min(r, g, b)
+            sat = 0.08 if chroma < 20 else min(max(sat, 0.45), 0.7)
+            return "#" + "".join(f"{round(v * 255):02x}" for v in colorsys.hls_to_rgb(h, 0.78, sat))
+        except Exception as error:
+            print("No cover color for", title, error)
+    return COLORS[zlib.crc32(title.encode()) % 8]
+
 years, body = {}, {"filter": {"property": "Status", "status": {"equals": "Finished"}}}
 while True:
     req = urllib.request.Request(URL, json.dumps(body).encode(), HEAD)
     data = json.load(urllib.request.urlopen(req))
     for row in data["results"]:
         p = row["properties"]
+        p["_page_cover"] = row.get("cover")
         d = p["Read dates"]["date"] or {}
         year = (d.get("end") or d.get("start") or "Undated")[:4]
         years.setdefault(year, []).append(p)
@@ -39,7 +72,7 @@ for year in sorted(years, reverse=True):
         rating = (p["Rating"]["select"] or {}).get("name", "")
         info = " · ".join(x for x in (title, text(p["Author"]), rating) if x)
         width = max(18, min(44, (p["Pages"]["number"] or 300) // 12))
-        out += (f'<button class="s" style="background:{COLORS[h % 8]};width:{width}px;height:{130 + h % 35}px" '
+        out += (f'<button class="s" style="background:{color(p)};width:{width}px;height:{130 + h % 35}px" '
                 f'data-i="{html.escape(info)}" onclick="info.textContent=this.dataset.i">{html.escape(title)}</button>')
     out += "</div>"
 
@@ -52,6 +85,7 @@ while True:
     data = json.load(urllib.request.urlopen(urllib.request.Request(URL, json.dumps(body).encode(), HEAD)))
     for row in data["results"]:
         p = row["properties"]
+        p["_page_cover"] = row.get("cover")
         d = p["Read dates"]["date"]
         if not d:
             continue
@@ -64,7 +98,7 @@ while True:
             cover = "cover-" + row["id"] + ".img"
             urllib.request.urlretrieve(files[0]["file"]["url"], "site/" + cover)
         reading = (p["Status"]["status"] or {}).get("name") == "Reading"
-        books.append({"t": text(p["Title"]), "k": COLORS[zlib.crc32((text(p["Title"]) or "Untitled").encode()) % 8],
+        books.append({"t": text(p["Title"]), "k": color(p),
                       "a": text(p["Author"]), "c": cover, "r": reading,
                       "s": d["start"][:10], "e": (d.get("end") or d["start"])[:10]})
     if not data["has_more"]:
