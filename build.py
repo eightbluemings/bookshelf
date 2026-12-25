@@ -40,6 +40,23 @@ def color(p):
             print("No cover color for", title, error)
     return COLORS[zlib.crc32(title.encode()) % 8]
 
+def card(p, title, rating):
+    files = p["Cover"]["files"] or ([p["_page_cover"]] if p.get("_page_cover") else [])
+    cover = ""
+    if files:
+        cover = files[0][files[0]["type"]]["url"]
+        if files[0]["type"] == "file":  # Notion's upload links expire, so keep a copy
+            try:
+                os.makedirs("site", exist_ok=True)
+                urllib.request.urlretrieve(cover, "site/cover-" + p["_id"] + ".img")
+                cover = "cover-" + p["_id"] + ".img"
+            except Exception as error:
+                print("No cover copy for", title, error)
+    d = p["Read dates"]["date"] or {}
+    dates = " to ".join(x[:10] for x in (d.get("start"), d.get("end")) if x)
+    return {"t": title, "a": text(p["Author"]), "c": cover, "r": rating, "d": dates,
+            "v": text(p.get("Review", {}))}
+
 years, body = {}, {"filter": {"property": "Status", "status": {"equals": "Finished"}}}
 while True:
     req = urllib.request.Request(URL, json.dumps(body).encode(), HEAD)
@@ -47,6 +64,7 @@ while True:
     for row in data["results"]:
         p = row["properties"]
         p["_page_cover"] = row.get("cover")
+        p["_id"] = row["id"]
         d = p["Read dates"]["date"] or {}
         year = (d.get("end") or d.get("start") or "Undated")[:4]
         years.setdefault(year, []).append(p)
@@ -62,7 +80,7 @@ out = """<!doctype html><meta charset="utf-8">
 .s{flex:none;border:0;padding:6px 0;writing-mode:vertical-rl;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px;color:#222;cursor:pointer;transition:transform .2s ease}
 .s:hover,.s:focus-visible{transform:translateY(-14px)}
 #info{position:sticky;top:0;background:#fff;min-height:20px}</style>
-<p id="info">Tap a book for details.</p>"""
+<p>Hover over or tap a book for details.</p>"""
 
 for year in sorted(years, reverse=True):
     out += f'<h3>{year} · {len(years[year])}</h3><div class="shelf">'
@@ -73,8 +91,34 @@ for year in sorted(years, reverse=True):
         info = " · ".join(x for x in (title, text(p["Author"]), rating) if x)
         width = max(18, min(44, (p["Pages"]["number"] or 300) // 12))
         out += (f'<button class="s" style="background:{color(p)};width:{width}px;height:{130 + h % 35}px" '
-                f'data-i="{html.escape(info)}" onclick="info.textContent=this.dataset.i">{html.escape(title)}</button>')
+                f'data-c="{html.escape(json.dumps(card(p, title, rating)))}">{html.escape(title)}</button>')
     out += "</div>"
+
+out += """<style>#card{position:fixed;display:none;z-index:2;width:240px;max-height:90vh;overflow:auto;padding:12px;background:#fff;color:#222;border-radius:8px;box-shadow:0 4px 20px #0004;white-space:pre-line}
+#card img{width:90px;display:block;margin-bottom:8px}</style><div id="card"></div>
+<script>
+const card=document.getElementById('card');let now,timer;
+function add(tag,text){const e=document.createElement(tag);e.textContent=text;card.append(e);return e}
+async function findCover(b){
+ const key='cover:'+b.t;try{const c=localStorage.getItem(key);if(c)return c}catch(e){}
+ const q=new URLSearchParams({title:b.t.split(' (')[0],author:b.a,limit:1,fields:'cover_i'});
+ const j=await(await fetch('https://openlibrary.org/search.json?'+q)).json();
+ const id=j.docs[0]&&j.docs[0].cover_i;if(!id)return '';
+ const u='https://covers.openlibrary.org/b/id/'+id+'-M.jpg';try{localStorage.setItem(key,u)}catch(e){}return u}
+function show(el){
+ clearTimeout(timer);const b=JSON.parse(el.dataset.c);now=el;card.textContent='';
+ const img=add('img','');img.alt='';img.hidden=true;img.onload=()=>{img.hidden=false;place()};
+ (b.c?Promise.resolve(b.c):findCover(b)).then(u=>{if(u)img.src=u}).catch(()=>{});
+ add('b',b.t);add('div',b.a);add('div',b.r||'Not rated');add('div',b.d?'Read: '+b.d:'No dates');add('p',b.v||'No review yet');
+ card.style.display='block';place()}
+function place(){
+ const r=now.getBoundingClientRect();let x=r.right+8;
+ if(x+card.offsetWidth>innerWidth)x=Math.max(4,r.left-card.offsetWidth-8);
+ card.style.left=x+'px';card.style.top=Math.max(4,Math.min(r.top,innerHeight-card.offsetHeight-4))+'px'}
+const hide=()=>{timer=setTimeout(()=>card.style.display='none',250)};
+for(const s of document.querySelectorAll('.s')){s.onmouseenter=s.onfocus=s.onclick=()=>show(s);s.onmouseleave=s.onblur=hide}
+card.onmouseenter=()=>clearTimeout(timer);card.onmouseleave=hide;
+</script>"""
 
 os.makedirs("site", exist_ok=True)
 open("site/index.html", "w", encoding="utf-8").write(out)
