@@ -64,7 +64,8 @@ while True:
             cover = "cover-" + row["id"] + ".img"
             urllib.request.urlretrieve(files[0]["file"]["url"], "site/" + cover)
         reading = (p["Status"]["status"] or {}).get("name") == "Reading"
-        books.append({"t": text(p["Title"]), "a": text(p["Author"]), "c": cover, "r": reading,
+        books.append({"t": text(p["Title"]), "k": COLORS[zlib.crc32((text(p["Title"]) or "Untitled").encode()) % 8],
+                      "a": text(p["Author"]), "c": cover, "r": reading,
                       "s": d["start"][:10], "e": (d.get("end") or d["start"])[:10]})
     if not data["has_more"]:
         break
@@ -85,7 +86,7 @@ button{border:0;background:none;font-size:20px;cursor:pointer}
 .b:hover{transform:translateY(-6px)}.b img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}</style>
 <header><h2 id="m"></h2><button id="prev">‹</button><button id="next">›</button></header><div id="g"></div>
 <script>
-const books=__DATA__,colors=['#f4a6a6','#f7d674','#9ed9c3','#9cc4f0','#c9b1ee','#f5b67a'];
+const books=__DATA__;
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const today=iso(new Date());let view=new Date();view.setDate(1);
 function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e}
@@ -105,8 +106,8 @@ function draw(){
   const k=iso(day),cell=el('div','d'+(day.getMonth()===view.getMonth()?'':' o'),String(day.getDate())),list=el('div','books');
   books.forEach((b,i)=>{
    const end=b.r&&b.s===b.e?(today>b.s?today:b.s):b.e;
-   if(b.s<end&&k>=b.s&&k<=end){const bar=el('div','bar');bar.style.background=colors[i%6];bar.style.top=(58+(i%4)*9)+'px';cell.append(bar)}
-   if(k===end){const c=el('div','b',b.t);c.title=b.t+' · '+b.a;c.style.background=colors[i%6];list.append(c);
+   if(b.s<end&&k>=b.s&&k<=end){const bar=el('div','bar');bar.style.background=b.k;bar.style.top=(58+(i%4)*9)+'px';cell.append(bar)}
+   if(k===end){const c=el('div','b',b.t);c.title=b.t+' · '+b.a;c.style.background=b.k;list.append(c);
     (found[i]=found[i]||(b.c?Promise.resolve(b.c):findCover(b))).then(u=>{if(u){const img=el('img');img.src=u;img.alt=b.t;img.onerror=()=>img.remove();c.append(img)}}).catch(()=>{})}
   });
   cell.append(list);g.append(cell);day.setDate(day.getDate()+1)}
